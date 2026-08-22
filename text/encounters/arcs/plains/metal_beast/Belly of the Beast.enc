@@ -35,13 +35,14 @@ choices:
 
       The old engineer stops you as you turn to leave. "Just a moment. You seem like an intrepid sort," he says. "The Iron came from a city on the other side of the borderlands. I had meant to travel there, try to learn more about them. Perhaps find more of their wondrous machines. But I am an old man now, and the chance has passed me by. You've done me a great service today." 
 
-      From within his coat he produces a polished oak box, no larger than your fist. He presses it into your hands. "It's a grid cypher. Found it while working on the beast. You'll need it to get anywhere near the city." His grin splits his weathered face. "I'll expect a fine story about what you find there. I'll be waiting."
+      He offers no parting gift, only what he knows. He gives you directions, spoken low and quick, the way a man recites something he has gone over a thousand times alone. The borderlands road past the last waystation. A dry basin beyond it, and sunk in the basin a dome of metal that appears on no chart he has ever seen. What to watch for on the approach, and what to keep well clear of. His grin splits his weathered face. "I'll expect a fine story about what you find there. I'll be waiting."
 
-      You take the box and slip it into your haversack, then turn quickly through the winding passages. The rope ladder sways beneath your weight as you descend, hand over hand, until your boots strike solid earth. The engineer stationed at the monster's great foot returns your pack without comment. You hoist it onto your shoulders and walk away, leaving the Iron behind.
+      You fix the route in your memory and turn quickly through the winding passages. The rope ladder sways beneath your weight as you descend, hand over hand, until your boots strike solid earth. The engineer stationed at the monster's great foot returns your pack without comment. You hoist it onto your shoulders and walk away, leaving the Iron behind.
 
       A half hour later, in the distance, you hear the great crack. You turn to see the first licks of flame emerging from the beast, then tendrils of black smoke, then finally great, oily plumes. 
       +give_gold 120
       +discard control_shaft
+      +add_level
       +finish_dungeon
   } @else {
       You heave the sack from your shoulder and hold it forth. Sev accepts it with both hands, the canvas rough beneath his oil-stained fingers. He begins to lower it to the workbench, then stops, the weight suspended between intention and completion.
@@ -58,9 +59,10 @@ choices:
 
   You turn to leave, boots already carrying you toward the passage, when his voice echoes off the curved walls. Footsteps follow, shuffling and quick. He emerges from the shadows behind you, breathless. "You seem like an intrepid sort," he says. "The Iron came from a city on the other side of the borderlands. I had meant to travel there, try to learn more about them. Perhaps find more of their wondrous machines. But I am an old man now, and the chance has passed me by." His voice carries the weight of roads not taken. "You've done me a great service today."
 
-  He produces a small box of polished oak, no larger than your fist. "It's a grid cypher. Found it while working on the beast. You'll need it to get anywhere near the city." His grin returns, yellowed teeth gleaming in the dim light. "I'll expect a fine story about what you find there. I'll be waiting."
+  What he has to give is not a thing but a route. He describes it twice over, low and precise: the borderlands road past the last waystation, the dry basin beyond it, the dome of metal sunk in the basin that appears on no chart he has ever seen. His grin returns, yellowed teeth gleaming in the dim light. "I'll expect a fine story about what you find there. I'll be waiting."
 
-  You accept the box and slip it into your haversack. The passageways yield to you once more as you wind through them, copper and shadow giving way to open air. The rope ladder sways beneath your weight, uncertain as prayer. At the foot of the beast, the engineer returns your pack without ceremony. You shoulder it and continue on your way, leaving the great iron carcass to its secrets.
+  You fix the route in your memory. The passageways yield to you once more as you wind through them, copper and shadow giving way to open air. The rope ladder sways beneath your weight, uncertain as prayer. At the foot of the beast, the engineer returns your pack without ceremony. You shoulder it and continue on your way, leaving the great iron carcass to its secrets.
   +give_gold 120
   +discard control_shaft
+  +add_level
   +finish_dungeon

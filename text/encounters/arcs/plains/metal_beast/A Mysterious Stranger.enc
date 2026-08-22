@@ -57,6 +57,7 @@ choices:
       The body lies twisted in the dust. The sight sits heavy in your chest, but the contract remains. You shoulder your pack once more and continue toward the looming bulk of the great machine. 
 
       At its foot, perched on one of the massive talons, the woman from before waits. She leans against the rusted metal as though it were garden statuary, arms crossed, head tilted. Her voice carries easily across the distance. "Took you long enough, trader."
+      +add_tag metal_beast.refused_sabotage
       +open "The Foot"
   } @else {
       The blade punches into your side with a wet scrape of parting flesh, and agony swells through you in a dark wave. Your knees buckle. You wrench yourself backward, tearing free of the steel, one hand clamped over the wound where hot blood wells between your fingers. The other finds your weapon, dragging it free.
@@ -71,5 +72,6 @@ choices:
 
       "Took you long enough, trader."
       +add_condition injured
+      +add_tag metal_beast.refused_sabotage
       +open "The Foot"
   }

@@ -19,7 +19,7 @@
 - Outside the dome: an outer district of fields, orchards, small residential buildings (country retreats from the city), and light industry — the suburbs of a working town, all abandoned and centuries old
 - Red spires in the outer district are the visible security system — they rotate, sweep, and summon hostile robots. Grass thins and stops in circles around each spire (their kill/patrol radius, not a supernatural effect)
 - Inside the dome: the city itself. Architecture is functional but alien — smooth surfaces, no seams, no windows at human height, proportions suggesting different spatial assumptions
-- Entry requires `grid_cipher` (reward from the metal_beast arc). The dome door is featureless metal that responds to the cipher signal.
+- The dome door is featureless metal that responds to a signal, the same one the Iron use to pass in and out. Knowing the signal is what gets the player in; it is not an object they carry. The metal_beast arc is where that knowledge comes from (Sev's imperial engineers). No mechanical gate is wired for this yet.
 
 **The Imperial Narrative**
 - First expedition: imperial explorers ventured too close, got killed

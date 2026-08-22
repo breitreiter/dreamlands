@@ -11,11 +11,11 @@ Three acts. Acts 1 and 3 are chronological (on-rails). Act 2 is topographical (h
 ### 1. The Perimeter
 - **Location:** At the dome wall. The player has already traversed the surrounding tiles and fought through the outer district to get here.
 - Meet Torben, sitting against the dome wall. He's been mapping the installation for three years, knows the outer district cold, but can't open the dome door.
-- The dome door requires `grid_cipher` (from metal_beast arc). Torben has seen the Iron open it and deduced it's a signal. He mentions imperial engineers on the mid-plains — breadcrumb for players who don't have it yet.
+- The dome door opens to a signal the player has to already know, learned from the imperial engineers in the metal_beast arc. Torben has seen the Iron open it and deduced it's a signal, but he cannot produce it. He mentions imperial engineers on the mid-plains — breadcrumb for players who haven't been there yet.
 - **Communicate:** Torben's professional competence and patience. He's been waiting for this. Keep it short — the player earned their way here, don't re-explain the setting.
 
 ### 2. The Gap
-- **Location:** Inside the dome. The door opens with the cipher; the interior is the city proper.
+- **Location:** Inside the dome. The door opens to the signal; the interior is the city proper.
 - Torben narrates as they move through the entry corridor. His data on the interior security is accurate. His framework (military installation, defensive perimeter, kill zones) is professional and plausible.
 - **Tac encounter:** Navigating a security corridor inside the dome. Clock-based, agility/perception. Torben's knowledge of patrol timing is genuinely useful — his observations are right, his interpretation is wrong, but in this moment the interpretation doesn't matter. Good data is good data.
 

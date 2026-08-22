@@ -163,6 +163,72 @@ Balance is better tuned with real player data anyway.
       summary line (water for thirst, mountains for cold, boot for fatigue, coins for
       delivery payout). Dialog height cap lives on `AlertDialogContent` and un-sticks
       every dialog in the app.
+- [ ] **Arc key/reward items are mostly fiction — triage all 11.** Only
+      `mountain_regiment_armor` and `golem_armor` of the 11 items in
+      `imp/reference/arc_keys_and_rewards.md` actually exist and are awarded; the other
+      nine (`grid_cipher`, `ivory_comb`, `lucky_buckle`, `tarnished_key`,
+      `hunters_journal`, `sakharov_mask`, `magisterial_robe`, `color_lens`,
+      `revathi_tile`) have no `ItemDef` and no `+add_item` anywhere. They were tokens,
+      deleted by `plans/inventory_consolidation.md` §3 (shipped 2026-05-17). That plan's
+      content audit only grepped for `+item` mechanic lines, so arcs that promised a
+      token in *prose* alone slipped through - see
+      `bugs/metal_beast_promises_deleted_grid_cypher.md`. Also update
+      `imp/reference/arc_keys_and_rewards.md`, which still documents the token scheme as
+      current, and check every arc gate that was supposed to consume one of these keys
+      (`the_city` has neither the key nor the gate wired).
+- [ ] **Arc lint: flag tags that gate a choice but are never set.** `check` validates
+      tag spelling against `text/encounters/known_ids.txt` but not write-reachability,
+      so an arc where `[requires tag X]` gates every ending and no `+add_tag X` exists
+      passes clean. That is exactly how `bugs/metal_beast_refuse_never_sets_tag.md`
+      shipped a soft-lock: `metal_beast.refused_sabotage` was registered and read in
+      four places, written in zero. Want a per-arc pass over
+      `text/encounters/arcs/<biome>/<arc>/` that reports any tag read by a `requires`
+      or `@if` which no file in the same arc writes. A stronger version walks the
+      `+open` graph and reports scenes with no reachable `+finish_dungeon` under some
+      achievable tag set - that catches the whole class, not just the missing-write
+      case.
+- [ ] Market: a staged sell frees a slot in the UI but not on the server, so claiming a
+      contract right after selling a food is refused. Sells are batched local state
+      (`pendingSells`, `ui/web/src/screens/Market.tsx:74`) and the whole slot display,
+      including the Claim button's `packFull` gate (`:221`, `:426`) and the "Free Slots"
+      ghost rows (`:602`), reads the speculative `projected` pack (`:136`). But
+      `claimHaul` (`:277`) is an immediate server action validated against the committed
+      pack (`Market.ClaimHaul`, `lib/Game/Market.cs:203`), and the only way to commit a
+      sell is Confirm, which calls `onBack()` and exits the screen (`:266`) - hence the
+      "leave and come back" workaround. Refusal is also silent: `doAction` swallows the
+      non-2xx (`GameContext.tsx:195`) and Market renders its own `error` state (`:325`),
+      which never gets set. Note `abandon_haul` (`:586`) is already an immediate action,
+      so the sell path is the odd one out. Fix is either flush pending sells before
+      claiming, or make Confirm not exit the screen.
+- [ ] Market: show move lists on weapons/armor. Inventory renders them
+      (`ui/web/src/screens/Inventory.tsx:335`, `item.moves.join(" · ")`) but the
+      market gear rows show only name/price/description, so you can't compare what
+      you're about to buy against what you're carrying. The market stock DTO
+      (`server/GameServer/GameFunctions.cs:1369`, mirrored by `MarketItem` in
+      `ui/web/src/api/types.ts:386`) simply doesn't carry a `moves` field - add it the
+      way the inventory DTO does (`GameFunctions.cs:1724`, `def.RpsMoves.Select(m =>
+      m.DisplayName)`) and render the same line. Bank gear rows have the same gap.
+- [ ] Moves should be hoverable everywhere they're listed, not just in combat. The
+      plain-English explainer already exists - `moveTooltip()`
+      (`ui/web/src/screens/Combat.tsx:63`) decodes base verb + mutators - but it's
+      private to the combat screen and takes the *encoded* move string, while
+      inventory/market only receive `DisplayName` (`RpsMove(Encoding, DisplayName)`,
+      `lib/Rules/ItemDef.cs:11`; the DTO drops the encoding). So this needs the
+      encoding on the wire alongside the display name, and `moveTooltip` lifted out of
+      `Combat.tsx` into something shared. Pairs with the existing "move tooltips
+      concatenate instead of wrapping" item above - worth doing them together, and if
+      the answer there is a styled tooltip component rather than the native `title`
+      attribute, that component is what all three screens should use.
+- [ ] Gear tier badges should read as identity, not just disqualification. The badge
+      renders in exactly one place (`ui/web/src/screens/Market.tsx:446`) and only when
+      `playerCombatLevel < item.requiredCombat`, so once a tier is unlocked the badge
+      unmounts and a novice dagger looks identical to an expert sword. Want the badge
+      always present, red when locked and green when qualified, plus a tier-0
+      "Untrained/Novice" label (today tier 0 never renders at all). `requiredCombat` is
+      already on the wire for both inventory items (`api/types.ts:119`) and market items
+      (`:393`), so lift the badge into a shared component and use it in `Inventory.tsx`
+      `ItemCard` (`:318`, which today only shows tier as a disabled equip button +
+      tooltip at `:229`), the Market sell column (`Market.tsx:548`) and `Bank.tsx:199`.
 - [ ] **Reference screen (`ui/web/src/screens/Reference.tsx`) ground-up rewrite.** It's
       badly stale — describes systems that no longer exist: d20 DC tables + natural 1/20,
       the haversack as a separate container, boots equipment slot, tokens, balanced-meal

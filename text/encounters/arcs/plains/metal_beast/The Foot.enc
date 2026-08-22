@@ -8,7 +8,7 @@ The woman you saw on your first visit sits casually on the great metal foot of t
 
 choices:
 
-* Ask about Pyke = Inquire about the man you met outside
+* Ask about Pyke = Inquire about the man you met outside [requires !tag metal_beast.asked_pyke_engineer]
     @if tag metal_beast.refused_sabotage {
         "A ragged man tried to kill me. Just now. Said his name was Pyke," you explain. 
         
@@ -39,6 +39,7 @@ choices:
         The woman draws a slow breath, steadying herself.
 
         "Whatever he meant to do, it's done now."
+        +add_tag metal_beast.asked_pyke_engineer
         +open "The Foot"
     } @else {
         "I met a ragged man on the way here. Said he was called Pyke. Friend of yours?"
@@ -58,6 +59,7 @@ choices:
         "But if he's still here, lurking in the shadows... He's planning something."
 
         "Not a matter for you to concern yourself with, trader."
+        +add_tag metal_beast.asked_pyke_engineer
         +open "The Foot"
     }
 
