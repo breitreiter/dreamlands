@@ -42,10 +42,7 @@ public static class Resolver
 
     public static SlotResult Resolve(Move p, Move m, Random rng)
     {
-        // Wary: Recover or Read paired against Attack converts to a basic Defend
-        // before resolution. The conversion is symmetric — applies to either side.
-        if (HasWary(p) && m.Base == "attack") p = new Move("defend", new HashSet<string>());
-        if (HasWary(m) && p.Base == "attack") m = new Move("defend", new HashSet<string>());
+        (p, m) = ApplyWary(p, m);
 
         int pOut = OutgoingDamage(p, m);
         int mOut = OutgoingDamage(m, p);
@@ -107,6 +104,19 @@ public static class Resolver
             berzerkPNext, berzerkMNext,
             fearPNext, fearMNext,
             condsP, condsM);
+    }
+
+    /// <summary>
+    /// Wary: a Recover or Read paired against an Attack converts to a basic Defend
+    /// before resolution. The conversion is symmetric — applies to either side. Public
+    /// because the log renderer has to name the conversion for the player, and it must
+    /// not re-derive the rule.
+    /// </summary>
+    public static (Move Player, Move Monster) ApplyWary(Move p, Move m)
+    {
+        var pOut = HasWary(p) && m.Base == "attack" ? new Move("defend", new HashSet<string>()) : p;
+        var mOut = HasWary(m) && p.Base == "attack" ? new Move("defend", new HashSet<string>()) : m;
+        return (pOut, mOut);
     }
 
     static bool HasWary(Move m) => (m.Base == "recover" || m.Base == "read") && m.Has("wary");

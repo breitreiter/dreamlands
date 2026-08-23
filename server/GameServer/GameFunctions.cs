@@ -2513,6 +2513,13 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
             };
         }
 
+        // A Wary Recover/Read that met an Attack fought as a plain Defend. The event keeps
+        // the move the player actually picked, so without naming the swap the log reads
+        // "you picked Recover" next to a blocked hit and a staggered attacker.
+        var (pEff, mEff) = Dreamlands.Combat.Resolver.ApplyWary(x.PlayerMove, x.MonsterMove);
+        bool playerConverted = pEff.Base != x.PlayerMove.Base;
+        bool monsterConverted = mEff.Base != x.MonsterMove.Base;
+
         // Prosaic single line per slot: "You picked Read, they picked Defend • You take 2 damage, they take 0"
         var moves = (x.PlayerMove.Base, x.MonsterMove.Base) switch
         {
@@ -2521,11 +2528,13 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
             (_, "skipped")         => $"You picked {VerbName(x.PlayerMove)}, they're stunned",
             _                      => $"You picked {VerbName(x.PlayerMove)}, they picked {VerbName(x.MonsterMove)}",
         };
+        if (playerConverted) moves += $" (your wary {VerbName(x.PlayerMove)} turns into a guard)";
+        else if (monsterConverted) moves += $" (their wary {VerbName(x.MonsterMove)} turns into a guard)";
         var effect = $"{DescribeDelta(x.PlayerDelta, "You")}, {DescribeDelta(x.MonsterDelta, "they")}";
         // A guard steals the attacker's next slot. Without naming it, the slot simply
         // goes missing next turn and the player has no way to connect cause to effect.
-        if (Staggered(x.PlayerMove, x.MonsterMove)) effect += " (your guard staggers them)";
-        else if (Staggered(x.MonsterMove, x.PlayerMove)) effect += " (their guard staggers you)";
+        if (Staggered(pEff, mEff)) effect += " (your guard staggers them)";
+        else if (Staggered(mEff, pEff)) effect += " (their guard staggers you)";
         var line = $"{moves} • {effect}";
         if (!string.IsNullOrEmpty(x.MonsterNarration))
             line += $"\n    {x.MonsterNarration}";

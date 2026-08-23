@@ -56,6 +56,22 @@ const STUN_ICON = "knockout.svg";
 const TELEGRAPHED_ATTACK_ICON = "cross-flare.svg";
 
 /**
+ * Wary: a Recover or Read that meets an Attack fights as a plain Defend
+ * (mirrors Resolver.ApplyWary). Both the outcome icon and the forward-stun
+ * prediction have to see the converted move, not the one that was clicked.
+ */
+function applyWary(playerMove: string, monsterMove: string): [string, string] {
+  const isWary = (m: string) => {
+    const base = moveBase(m);
+    return (base === "recover" || base === "read") && m.toLowerCase().split(" ").includes("wary");
+  };
+  return [
+    isWary(playerMove) && moveBase(monsterMove) === "attack" ? "defend" : playerMove,
+    isWary(monsterMove) && moveBase(playerMove) === "attack" ? "defend" : monsterMove,
+  ];
+}
+
+/**
  * Plain-English tooltip describing what a move does, derived from its
  * base verb + mutators. Mirrors the Resolver.cs / Move.cs vocabulary so
  * tuning changes there should be reflected here.
@@ -67,11 +83,11 @@ function moveTooltip(encoded: string): string {
   const parts: string[] = [];
 
   switch (base) {
-    case "attack":   parts.push("Deal damage."); break;
-    case "defend":   parts.push("Caps incoming damage at 2 in this slot, and staggers an attacker: they lose their next slot."); break;
-    case "recover":  parts.push("Heal spirits."); break;
-    case "read":     parts.push("Reveal the enemy's plan for next turn."); break;
-    case "skipped":  parts.push("No action."); break;
+    case "attack":   parts.push("Deal damage"); break;
+    case "defend":   parts.push("Caps incoming damage at 2 in this slot, and staggers an attacker: they lose their next slot"); break;
+    case "recover":  parts.push("Heal spirits, but an attack this slot cancels the heal and stuns you"); break;
+    case "read":     parts.push("Reveal the enemy's plan for next turn"); break;
+    case "skipped":  parts.push("No action"); break;
   }
 
   if (has("heavy")) {
@@ -79,6 +95,15 @@ function moveTooltip(encoded: string): string {
     if (base === "defend")  parts.push("Caps at 1 instead of 2");
     if (base === "recover") parts.push("+2 heal");
   }
+  if (has("weak") && base === "attack") parts.push("-2 damage");
+  // Wary is the whole reason the move exists — lead with it, and say what it costs.
+  if (has("wary")) {
+    parts.push(base === "recover"
+      ? "If they attack this slot, this becomes a Defend instead: no heal, but you cap the damage and stagger them"
+      : "If they attack this slot, this becomes a Defend instead: no read, but you cap the damage and stagger them");
+  }
+  if (has("shielded") && base === "recover") parts.push("Prevents 2 damage");
+  if (has("enraging") && base === "recover") parts.push("Berzerks you if they attack (your move pool narrows next turn)");
   if (has("perfect") && base === "defend") parts.push("Takes no damage at all");
   if (has("shielding") && base === "defend") parts.push("Nullifies stuns and harmful conditions on you");
   if (has("stunning"))   parts.push("Chance to stun");
@@ -95,7 +120,7 @@ function moveTooltip(encoded: string): string {
   if (has("power")) parts.push("Once per turn");
   if (has("slow"))  parts.push("Once every other turn");
 
-  return parts.join(". ");
+  return parts.join(". ") + ".";
 }
 
 function slotIcon(move: string | null, isMonster: boolean, stunned: boolean): string | null {
@@ -120,8 +145,9 @@ const OUTCOME_ICON: Record<NonNullable<Outcome>, string> = {
   read:    "one-eyed.svg",
 };
 
-function deriveOutcome(playerMove: string | null, monsterMove: string | null): Outcome {
-  if (!playerMove || !monsterMove) return null;
+function deriveOutcome(rawPlayerMove: string | null, rawMonsterMove: string | null): Outcome {
+  if (!rawPlayerMove || !rawMonsterMove) return null;
+  const [playerMove, monsterMove] = applyWary(rawPlayerMove, rawMonsterMove);
   const pBase = moveBase(playerMove);
   const mBase = moveBase(monsterMove);
   if (pBase === "skipped" && mBase === "skipped") return null;
@@ -178,10 +204,11 @@ function simulateSlots(
     monsterForwardStun = false;
 
     if (playerMove && monsterMove) {
-      const pBase = moveBase(playerMove);
-      const mBase = moveBase(monsterMove);
-      const pTokens = playerMove.split(" ").map(t => t.toLowerCase());
-      const mTokens = monsterMove.split(" ").map(t => t.toLowerCase());
+      const [pEff, mEff] = applyWary(playerMove, monsterMove);
+      const pBase = moveBase(pEff);
+      const mBase = moveBase(mEff);
+      const pTokens = pEff.split(" ").map(t => t.toLowerCase());
+      const mTokens = mEff.split(" ").map(t => t.toLowerCase());
       const pShielded = pBase === "defend" && pTokens.includes("shielding");
       const mShielded = mBase === "defend" && mTokens.includes("shielding");
 
@@ -1012,7 +1039,7 @@ function ActiveTurnCard({
             {combat.playerMovePool.map((option, idx) => {
               const { disabled, reason } = moveAvailability(option.encoding, combat, selections);
               const tooltip = disabled
-                ? `${moveTooltip(option.encoding)} (${reason})`
+                ? `${moveTooltip(option.encoding)} Unavailable: ${reason}.`
                 : moveTooltip(option.encoding);
               return (
                 <ActionButton
