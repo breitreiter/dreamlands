@@ -26,7 +26,9 @@ export async function checkVersion(): Promise<string | null> {
     if (!res.ok) return "Server unreachable";
     const data = await res.json();
     if (data.apiVersion !== __API_VERSION__)
-      return `Server API version mismatch: server is v${data.apiVersion}, UI expects v${__API_VERSION__}. Restart the server.`;
+      // Seen by a player whose browser is holding an old bundle after a deploy,
+      // so it has to say what *they* should do, not what a developer would.
+      return "The game has been updated. Reload the page to keep playing.";
     return null;
   } catch {
     return "Server unreachable";
