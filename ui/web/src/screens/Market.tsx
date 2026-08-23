@@ -195,20 +195,14 @@ export default function MarketScreen({
   const proprietorName = getProprietorName(settlementName, terrain);
   const dayNote = getMarketDayNote(state.status.day, state.status.time);
 
+  const banner = error
+    ? { text: error, tone: "text-negative" }
+    : notice
+      ? { text: notice, tone: "text-positive" }
+      : null;
+
   return (
-    <div className="h-full flex flex-col bg-page text-primary">
-
-      {error && (
-        <div className="px-4 py-2 text-center text-negative bg-panel border-b border-edge">
-          {error}
-        </div>
-      )}
-
-      {!error && notice && (
-        <div className="px-4 py-2 text-center text-positive bg-panel border-b border-edge">
-          {notice}
-        </div>
-      )}
+    <div className="relative h-full flex flex-col bg-page text-primary">
 
       <TopBar
         status={state.status}
@@ -464,6 +458,19 @@ export default function MarketScreen({
           </div>
         </div>
       </div>
+
+      {/* Docked over the bottom rather than inserted above the bar: a banner in the
+          layout flow shoves the whole screen down the moment a purchase lands, and
+          the row you just clicked slides out from under the cursor. */}
+      {banner && (
+        <div
+          className={`absolute bottom-0 left-0 right-0 z-20 px-4 py-2 text-center bg-panel border-t border-edge ${banner.tone}`}
+          role="status"
+          aria-live="polite"
+        >
+          {banner.text}
+        </div>
+      )}
     </div>
   );
 }
