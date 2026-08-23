@@ -9,6 +9,19 @@ public interface IGameStore
     Task Save(PlayerState state);
 }
 
+/// <summary>
+/// The save lost a race: the document changed between our Load and our Save.
+/// Only <see cref="CosmosGameStore"/> can raise it (LocalFileStore is
+/// single-host by definition, and <see cref="GameLock"/> covers that case).
+/// Callers re-run the action against fresh state rather than retrying the save,
+/// since the mutation was computed from a snapshot that is now stale.
+/// </summary>
+public class ConcurrencyConflictException(string gameId)
+    : Exception($"Concurrent write to game '{gameId}'")
+{
+    public string GameId { get; } = gameId;
+}
+
 public class LocalFileStore : IGameStore
 {
     static readonly JsonSerializerOptions JsonOpts = new()

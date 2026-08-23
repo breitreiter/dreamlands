@@ -11,6 +11,7 @@ var host = new HostBuilder()
     {
         services.AddDreamlandsTelemetry();
         services.AddSingleton<GameData>();
+        services.AddSingleton<GameLock>();
         services.AddSingleton<IGameStore>(sp =>
         {
             var cosmos = Environment.GetEnvironmentVariable("DREAMLANDS_COSMOS");

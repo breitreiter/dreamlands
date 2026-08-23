@@ -14,8 +14,41 @@ using Microsoft.Extensions.Logging;
 
 namespace GameServer;
 
-public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunctions> log)
+public class GameFunctions(GameData data, IGameStore store, GameLock locks, ILogger<GameFunctions> log)
 {
+    /// <summary>
+    /// Runs a load-mutate-save handler under this game's lock, so two overlapping
+    /// requests for the same game can't both read the same snapshot and have the
+    /// second save clobber the first. On a cross-host conflict (only Cosmos can
+    /// raise one) the handler re-runs once against fresh state, then gives up with
+    /// a 409 rather than a 500 — the mutation was computed from a stale snapshot,
+    /// so retrying the save alone would be wrong.
+    /// </summary>
+    Task<IActionResult> Serialized(string gameId, Func<Task<IActionResult>> run) =>
+        locks.Run(gameId, async () =>
+        {
+            try
+            {
+                return await run();
+            }
+            catch (ConcurrencyConflictException)
+            {
+                log.LogWarning("Concurrent write to game {GameId}; re-running action", gameId);
+                try
+                {
+                    return await run();
+                }
+                catch (ConcurrencyConflictException)
+                {
+                    Telemetry.RecordRejection("concurrent_write");
+                    return new ConflictObjectResult(new
+                    {
+                        error = "That didn't go through. The game changed underneath it, so try again.",
+                    });
+                }
+            }
+        });
+
     // ── Endpoints ──
 
     [Function("Health")]
@@ -78,9 +111,13 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
     }
 
     [Function("GetGame")]
-    public async Task<IActionResult> GetGame(
+    public Task<IActionResult> GetGame(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "game/{id}")] HttpRequest req,
-        string id)
+        string id) => Serialized(id, () => RunGetGame(id));
+
+    /// <summary>A GET that writes: it consumes a queued encounter chain and can clear
+    /// PendingEndOfDay, so it takes the game lock like any action would.</summary>
+    async Task<IActionResult> RunGetGame(string id)
     {
         var player = await store.Load(id);
         if (player == null) return new NotFoundObjectResult(new { error = "Game not found" });
@@ -196,7 +233,7 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
         activity?.SetTag("dreamlands.game_id", id);
 
         var started = Stopwatch.GetTimestamp();
-        var result = await RunGameAction(actionReq, id);
+        var result = await Serialized(id, () => RunGameAction(actionReq, id));
         Telemetry.RecordAction(verb, OutcomeOf(result),
             Stopwatch.GetElapsedTime(started).TotalSeconds);
 
@@ -228,6 +265,7 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
         OkObjectResult => "ok",
         NotFoundObjectResult => "not_found",
         BadRequestObjectResult => "rejected",
+        ConflictObjectResult => "conflict",
         IStatusCodeActionResult { StatusCode: >= 500 } => "error",
         _ => "other",
     };
@@ -273,8 +311,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                 var bookResult = Inn.BookService(player, data.Balance, serviceId, chapterhouse: isChapterhouse);
                 if (!bookResult.Success)
                     return Reject("inn_booking_refused", bookResult.Reason);
-
-                await store.Save(player);
 
                 response = new GameResponse
                 {
@@ -405,7 +441,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                     }
                 }
 
-                await store.Save(player);
                 if (player.PendingEndOfDay && !data.NoCamp)
                 {
                     session.Mode = SessionMode.Camp;
@@ -659,9 +694,9 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
 
                 // Every journey flushes its travails at the tail end — settlement
                 // arrivals fold them into ArrivalInfo, wilderness ends carry them
-                // on TravelInfo. Flush before save so the cleared ledger persists.
+                // on TravelInfo. BuildTravailLines clears the ledger, which the save at
+                // the end of the action persists.
                 var finalTravails = BuildTravailLines(player);
-                await store.Save(player);
 
                 ArrivalInfo? arrival = null;
                 var finalNode = session.CurrentNode;
@@ -984,7 +1019,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                 }
 
                 var step = BeginEncounter(session, start);
-                await store.Save(player);
                 response = BuildEncounterResponse(session, step.Encounter, step.GatedChoices);
                 break;
             }
@@ -1018,7 +1052,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                 }
 
                 var step = BeginEncounter(session, encTarget);
-                await store.Save(player);
                 response = BuildEncounterResponse(session, step.Encounter, step.GatedChoices);
                 break;
             }
@@ -1027,7 +1060,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
             case "end_dungeon":
             {
                 EncounterRunner.EndEncounter(session);
-                await store.Save(player);
 
                 if (player.PendingEndOfDay && !data.NoCamp)
                 {
@@ -1111,7 +1143,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                 }
 
                 session.Mode = SessionMode.Exploring;
-                await store.Save(player);
                 response = new GameResponse
                 {
                     Mode = "camp_resolved",
@@ -1144,7 +1175,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
 
                 var mRng = new Random();
                 var marketResult = Market.ApplyOrder(player, order, settlementState, data.Balance, mRng);
-                await store.Save(player);
 
                 response = new GameResponse
                 {
@@ -1178,7 +1208,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                 var rationRng = new Random();
                 Rations.Refill(player, data.Balance,
                     () => $"Rations ({FlavorText.RationName(biome, rationRng)})");
-                await store.Save(player);
 
                 response = new GameResponse
                 {
@@ -1208,7 +1237,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                 if (!claimResult.Success)
                     return Reject("haul_claim_refused", claimResult.Message);
 
-                await store.Save(player);
                 response = new GameResponse
                 {
                     Mode = "exploring",
@@ -1241,7 +1269,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                     return Reject("haul_not_in_pack", "Haul not found in pack");
 
                 player.Pack.RemoveAt(haulIdx);
-                await store.Save(player);
                 response = BuildInventoryResponse(session, player);
                 break;
             }
@@ -1263,7 +1290,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                 if (depositError != null)
                     return Reject("bank_deposit_refused", depositError);
 
-                await store.Save(player);
                 response = BuildInventoryResponse(session, player);
                 break;
             }
@@ -1285,7 +1311,6 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
                 if (withdrawError != null)
                     return Reject("bank_withdraw_refused", withdrawError);
 
-                await store.Save(player);
                 response = BuildInventoryResponse(session, player);
                 break;
             }
@@ -1346,9 +1371,12 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
     }
 
     [Function("GetMarket")]
-    public async Task<IActionResult> GetMarket(
+    public Task<IActionResult> GetMarket(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "game/{id}/market")] HttpRequest req,
-        string id)
+        string id) => Serialized(id, () => RunGetMarket(id));
+
+    /// <summary>A GET that writes: EnsureSettlement initialises stock on first visit.</summary>
+    async Task<IActionResult> RunGetMarket(string id)
     {
         var player = await store.Load(id);
         if (player == null) return new NotFoundObjectResult(new { error = "Game not found" });
@@ -1541,6 +1569,11 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
         var debugReq = await req.ReadFromJsonAsync<DebugConditionRequest>();
         if (debugReq == null) return new BadRequestObjectResult(new { error = "Invalid request body" });
 
+        return await Serialized(id, () => RunDebugAddCondition(debugReq, id));
+    }
+
+    async Task<IActionResult> RunDebugAddCondition(DebugConditionRequest debugReq, string id)
+    {
         var player = await store.Load(id);
         if (player == null) return new NotFoundObjectResult(new { error = "Game not found" });
 
@@ -2189,6 +2222,11 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
         if (beginReq == null || string.IsNullOrWhiteSpace(beginReq.EncounterId))
             return new BadRequestObjectResult(new { error = "Missing encounterId" });
 
+        return await Serialized(id, () => RunCombatBegin(beginReq, id));
+    }
+
+    async Task<IActionResult> RunCombatBegin(CombatBeginRequest beginReq, string id)
+    {
         var player = await store.Load(id);
         if (player == null) return new NotFoundObjectResult(new { error = "Game not found" });
 
@@ -2224,6 +2262,11 @@ public class GameFunctions(GameData data, IGameStore store, ILogger<GameFunction
         var actionReq = await req.ReadFromJsonAsync<CombatActionRequest>();
         if (actionReq == null) return new BadRequestObjectResult(new { error = "Invalid request body" });
 
+        return await Serialized(id, () => RunCombatAction(actionReq, id));
+    }
+
+    async Task<IActionResult> RunCombatAction(CombatActionRequest actionReq, string id)
+    {
         var player = await store.Load(id);
         if (player == null) return new NotFoundObjectResult(new { error = "Game not found" });
 

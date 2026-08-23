@@ -38,8 +38,18 @@ public class CosmosGameStore : IGameStore
         if (state.ConcurrencyToken != null)
             options.IfMatchEtag = state.ConcurrencyToken;
 
-        var response = await _container.UpsertItemAsync(doc, new PartitionKey(doc.Id), options);
-        state.ConcurrencyToken = response.ETag;
+        try
+        {
+            var response = await _container.UpsertItemAsync(doc, new PartitionKey(doc.Id), options);
+            state.ConcurrencyToken = response.ETag;
+        }
+        catch (CosmosException ex) when (ex.StatusCode == HttpStatusCode.PreconditionFailed)
+        {
+            // Another host wrote this game between our Load and this Save. Translated
+            // here so callers never have to know the store is Cosmos; untranslated it
+            // escapes as a 500.
+            throw new ConcurrencyConflictException(state.GameId);
+        }
     }
 
     public static CosmosClient CreateClient(string connectionString)
