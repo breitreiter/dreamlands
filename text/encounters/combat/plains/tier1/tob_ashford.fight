@@ -25,22 +25,15 @@
   narration: He steps back behind the wagon-husk; the crossbowman covers his lane.
 
 * intro
-The long knife comes out of the long-coat like it has been waiting there all
-morning. Behind him the crossbowman stands up off his knees, unhurried, and
-the other two stop pretending. The scratched visor turns to find you.
+The long knife comes out of the long-coat like it has been waiting there all morning. Behind him the crossbowman stands up off his knees, unhurried, and the other two stop pretending. The scratched visor turns to find you.
 
 * win
 +give_gold 12
 +add_tag killed_tob_ashford
-Tob goes down hard and his crew goes the other way over the rise without
-looking back. The Pylon visor lies in the dust beside him, scratched and
-empty. The Old Survey Road is the Old Survey Road again.
+Tob goes down hard and his crew goes the other way over the rise without looking back. The Pylon visor lies in the dust beside him, scratched and empty. The Old Survey Road is the Old Survey Road again.
 
 * lose
-The bolt finds you somewhere in the cut of his footwork. Tob steps over
-to make sure of it. The road is his again, like he said.
+The bolt finds you somewhere in the cut of his footwork. Tob steps over to make sure of it. The road is his again, like he said.
 
 * flee
-You break for the grain and it takes you in, and the bolt that follows you
-does not miss by as much as you would like. Nobody comes after you. Ashford
-has no reason to leave a road that pays.
+You break for the grain and it takes you in, and the bolt that follows you does not miss by as much as you would like. Nobody comes after you. Ashford has no reason to leave a road that pays.

@@ -20,16 +20,11 @@
   narration: The creature is winded, breathing heavy and ragged.
 
 * intro
-You feel the thing before you see it; something is watching you, trailing you
-in the brush. The first attack is swift, soundless, as the things lunges past
-you. It comes to rest low on the trail in front of you, growling low from its
-ichor-filled maw.
+You feel the thing before you see it; something is watching you, trailing you in the brush. The first attack is swift, soundless, as the things lunges past you. It comes to rest low on the trail in front of you, growling low from its ichor-filled maw.
 
 * win
 +give_gold 12
-The beast has had enough. With a snarl, it bounds back into the forest, more
-swiftly than you could hope to follow. You've bloodied the thing, but it's
-not finished yet. Perhaps if you tracked it to its lair?
+The beast has had enough. With a snarl, it bounds back into the forest, more swiftly than you could hope to follow. You've bloodied the thing, but it's not finished yet. Perhaps if you tracked it to its lair?
 
 * lose
 Your wounds overwhelm you, you collapse to the forest floor.

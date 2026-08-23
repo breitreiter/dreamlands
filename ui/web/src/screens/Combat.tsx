@@ -595,7 +595,10 @@ export default function Combat({ state }: { state: GameResponse }) {
           <div>
             <h2 className="font-header text-[32px] text-accent leading-none">{combat.title}</h2>
             {combat.introText && (
-              <div style={{ fontSize: 20, lineHeight: "24px", color: DIM, marginTop: 6 }}>
+              <div
+                className="whitespace-pre-wrap"
+                style={{ fontSize: 20, lineHeight: "24px", color: DIM, marginTop: 6 }}
+              >
                 {combat.introText}
               </div>
             )}

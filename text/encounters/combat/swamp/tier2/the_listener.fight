@@ -20,21 +20,12 @@
   narration: The shoulders bunch, the four feet plant, and it crosses the planks in two strides and is on you.
 
 * intro
-You hear yourself stop talking. Not a decision. The thing is already
-coming: four-legged, pale as wet bone, the head a smooth ruin where eyes
-should be. It moves toward sound the way iron moves toward a lodestone,
-and you have spent the last hour speaking. Your boot creaks on the plank.
-Its head snaps to you. Whatever proverb the Revathi have about silence on
-the deep paths, you understand it now.
+You hear yourself stop talking. Not a decision. The thing is already coming: four-legged, pale as wet bone, the head a smooth ruin where eyes should be. It moves toward sound the way iron moves toward a lodestone, and you have spent the last hour speaking. Your boot creaks on the plank. Its head snaps to you. Whatever proverb the Revathi have about silence on the deep paths, you understand it now.
 
 * win
 +give_gold 10
 +add_tag killed_the_listener
-It folds onto the planks without making any sound. You wait a long
-breath in case there is another one. There is not, this time. The
-proverb the Revathi have about silence on the deep paths, you keep on
-understanding.
+It folds onto the planks without making any sound. You wait a long breath in case there is another one. There is not, this time. The proverb the Revathi have about silence on the deep paths, you keep on understanding.
 
 * lose
-It crosses the planks in two strides. The proverb the Revathi have about
-silence on the deep paths, you understood too late.
+It crosses the planks in two strides. The proverb the Revathi have about silence on the deep paths, you understood too late.

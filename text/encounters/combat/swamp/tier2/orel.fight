@@ -23,22 +23,12 @@
   narration: It folds itself smaller than a child has any right to fold, the joints in the wrong order.
 
 * intro
-It is on the plank walkway ahead, crouched, watching. The shape is a
-child's shape, mostly. The ribs show through the wet skin in places they
-should not, and one arm ends a finger short. It does not move when you
-approach. It does not move when you stop. Then it stands, all wrong, the
-joints in the wrong order, and begins to come toward you in the gait of
-something that has never been told it is not a child. You remember, too
-late to matter now, hearing that you should offer it food.
+It is on the plank walkway ahead, crouched, watching. The shape is a child's shape, mostly. The ribs show through the wet skin in places they should not, and one arm ends a finger short. It does not move when you approach. It does not move when you stop. Then it stands, all wrong, the joints in the wrong order, and begins to come toward you in the gait of something that has never been told it is not a child. You remember, too late to matter now, hearing that you should offer it food.
 
 * win
 +give_gold 10
 +add_tag killed_orel
-It folds on the planks with a small wet sound and does not get up. The
-walkway holds it the way the walkway holds anything else. You step
-around it carefully and keep moving, and try not to think about whose
-child it had once been, or whether anyone had told its mother.
+It folds on the planks with a small wet sound and does not get up. The walkway holds it the way the walkway holds anything else. You step around it carefully and keep moving, and try not to think about whose child it had once been, or whether anyone had told its mother.
 
 * lose
-The mouth opens further than it should. The walkway holds you the way
-the walkway holds anything else.
+The mouth opens further than it should. The walkway holds you the way the walkway holds anything else.

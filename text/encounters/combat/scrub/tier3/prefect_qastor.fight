@@ -22,23 +22,12 @@
   narration: He breathes in once, evenly. The Color in his eyes deepens, and what you took from him is no longer missing.
 
 * intro
-The hall is geometrically too perfect: angles a fraction sharper than
-your eye can hold, walls that brighten on no schedule. The man who rises
-to greet you wears the formal pleating of a senior interior administrator,
-and the Color is deep in him, in his eyes and the breath he speaks with.
-"Ah. The traveler. I have read your function. There is a small
-irregularity, and I have the authority to address it personally." He
-smiles, briefly, the way a polite host smiles. "Please. Set down what you
-are carrying. The correction is brief."
+The hall is geometrically too perfect: angles a fraction sharper than your eye can hold, walls that brighten on no schedule. The man who rises to greet you wears the formal pleating of a senior interior administrator, and the Color is deep in him, in his eyes and the breath he speaks with. "Ah. The traveler. I have read your function. There is a small irregularity, and I have the authority to address it personally." He smiles, briefly, the way a polite host smiles. "Please. Set down what you are carrying. The correction is brief."
 
 * win
 +give_gold 25
 +add_tag killed_prefect_qastor
-The Color goes out of him the way a lamp goes out: at once and
-completely. The angles of the hall settle a fraction softer. The
-pleating of his robe folds neatly under him as he sinks down, the way a
-senior administrator's robe ought to.
+The Color goes out of him the way a lamp goes out: at once and completely. The angles of the hall settle a fraction softer. The pleating of his robe folds neatly under him as he sinks down, the way a senior administrator's robe ought to.
 
 * lose
-The correction is, as he said, brief. The angles of the hall settle. The
-geometry continues to be very perfect.
+The correction is, as he said, brief. The angles of the hall settle. The geometry continues to be very perfect.

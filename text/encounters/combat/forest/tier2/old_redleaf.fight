@@ -19,19 +19,12 @@
   narration: It rears onto its hind legs and brings both forepaws down hard.
 
 * intro
-You hear it first: the snap of brush thirty paces upslope, then the wet
-huff of breath. It comes down through the trees without hurry. Massive,
-grizzled, the fur at its shoulders silvered. When it stops to look at you,
-its eyes catch the canopy-light wrong, an ember-glow that holds steady when
-it shouldn't. The forest has gone quiet around you both.
+You hear it first: the snap of brush thirty paces upslope, then the wet huff of breath. It comes down through the trees without hurry. Massive, grizzled, the fur at its shoulders silvered. When it stops to look at you, its eyes catch the canopy-light wrong, an ember-glow that holds steady when it shouldn't. The forest has gone quiet around you both.
 
 * win
 +give_gold 10
 +add_tag killed_old_redleaf
-The bear settles in the leaves and does not rise again. Whatever held the
-ember-glow behind its eyes has gone out. The forest, slow to remember it
-was a forest, begins to make small noises again.
+The bear settles in the leaves and does not rise again. Whatever held the ember-glow behind its eyes has gone out. The forest, slow to remember it was a forest, begins to make small noises again.
 
 * lose
-The world tips sideways. Somewhere, a long way off, the forest starts
-breathing again without you.
+The world tips sideways. Somewhere, a long way off, the forest starts breathing again without you.
