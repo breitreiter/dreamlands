@@ -24,8 +24,10 @@ public class GameResponse
     // Rescue (death → rescue at chapterhouse)
     public RescueInfo? Rescue { get; init; }
 
-    // Market order results
-    public MarketOrderResultInfo? MarketResult { get; init; }
+    // Market: the outcome line for one transaction, plus the refreshed shopfront.
+    // Both are populated by market actions only.
+    public MarketResultInfo? MarketResult { get; init; }
+    public MarketInfo? Market { get; init; }
 
     // Camp
     public CampInfo? Camp { get; init; }
@@ -134,18 +136,47 @@ public class RescueInfo
     public int GoldLost { get; init; }
 }
 
-public class MarketOrderResultInfo
+/// <summary>What one transaction did, for the confirmation line. Failures never
+/// reach here — they come back as a 400 with a reason, so there is no success flag.</summary>
+public class MarketResultInfo
 {
-    public bool Success { get; init; }
-    public List<MarketLineResultInfo> Results { get; init; } = [];
+    public string Action { get; init; } = ""; // buy | sell | claim_haul
+    public string ItemId { get; init; } = "";
+    public string Message { get; init; } = "";
 }
 
-public class MarketLineResultInfo
+/// <summary>The whole shopfront as it stands right now. Returned by GET /market and by
+/// every market action, so the client re-renders from truth after each click instead of
+/// projecting what it thinks the transaction did.</summary>
+public class MarketInfo
 {
-    public string Action { get; init; } = "";
-    public string ItemId { get; init; } = "";
-    public bool Success { get; init; }
-    public string Message { get; init; } = "";
+    public int Tier { get; init; }
+    public List<MarketStockInfo> Stock { get; init; } = [];
+    public List<MarketHaulInfo> Hauls { get; init; } = [];
+    public Dictionary<string, int> SellPrices { get; init; } = new();
+    public int RationCost { get; init; }
+}
+
+public class MarketStockInfo
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Type { get; init; } = "";
+    public int BuyPrice { get; init; }
+    public int Quantity { get; init; }
+    public int RequiredCombat { get; init; }
+    public string Description { get; init; } = "";
+}
+
+public class MarketHaulInfo
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string? DestinationName { get; init; }
+    public string? DestinationHint { get; init; }
+    public int? Payout { get; init; }
+    public string? OriginFlavor { get; init; }
+    public bool IsGeneric { get; init; }
 }
 
 public class StatusInfo
@@ -402,7 +433,7 @@ public class ActionRequest
     public string? EncounterId { get; set; }
     public string? Slot { get; set; }
     public int? Quantity { get; set; }
-    public MarketOrderRequest? Order { get; set; }
+    public int? PackIndex { get; set; }
     public string? Source { get; set; }
     public int? BankIndex { get; set; }
     public int? OfferIndex { get; set; }
@@ -415,23 +446,6 @@ public class ActionRequest
 public class DebugConditionRequest
 {
     public string Condition { get; set; } = "";
-}
-
-public class MarketOrderRequest
-{
-    public List<MarketBuyLine> Buys { get; set; } = [];
-    public List<MarketSellLine> Sells { get; set; } = [];
-}
-
-public class MarketBuyLine
-{
-    public string ItemId { get; set; } = "";
-    public int Quantity { get; set; } = 1;
-}
-
-public class MarketSellLine
-{
-    public string ItemDefId { get; set; } = "";
 }
 
 // Combat

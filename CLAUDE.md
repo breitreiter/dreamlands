@@ -25,7 +25,8 @@ dotnet run --project ui/cli -- rest                    # stay one night at inn
 dotnet run --project ui/cli -- inn-recover             # full recovery at inn (costs gold)
 dotnet run --project ui/cli -- chapterhouse            # free recovery at chapterhouse
 dotnet run --project ui/cli -- market                  # GET market stock (when at settlement)
-dotnet run --project ui/cli -- market-order '<json>'   # submit market buy/sell order
+dotnet run --project ui/cli -- buy hatchet             # buy one item from the market
+dotnet run --project ui/cli -- sell 2 hatchet          # sell the pack item at index 2
 dotnet run --project ui/cli -- equip hatchet           # equip item from pack
 dotnet run --project ui/cli -- unequip weapon          # unequip slot (weapon|armor|boots)
 dotnet run --project ui/cli -- discard bodkin          # discard item from inventory

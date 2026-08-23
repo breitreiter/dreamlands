@@ -252,7 +252,7 @@ public class GameFunctions(GameData data, IGameStore store, GameLock locks, ILog
     [
         "inn_book", "move", "travel", "choose", "pick_approach", "pick_reward",
         "enter_dungeon", "start_encounter", "end_encounter", "end_dungeon",
-        "camp_resolve", "market_order", "restock_rations", "claim_haul",
+        "camp_resolve", "market_buy", "market_sell", "restock_rations", "claim_haul",
         "abandon_haul", "bank_deposit", "bank_withdraw", "equip", "unequip", "discard",
     ];
 
@@ -1155,26 +1155,39 @@ public class GameFunctions(GameData data, IGameStore store, GameLock locks, ILog
                 break;
             }
 
-            case "market_order":
+            case "market_buy":
+            case "market_sell":
             {
                 var sNode = session.CurrentNode;
                 if (sNode.Poi?.Kind != PoiKind.Settlement || sNode.Poi.SettlementId == null)
                     return Reject("not_at_settlement", "Not at a settlement");
 
-                if (actionReq.Order == null)
-                    return Reject("missing_order", "order required");
+                if (string.IsNullOrEmpty(actionReq.ItemId))
+                    return Reject("missing_item_id", "ItemId is required");
 
-                var settlementId = sNode.Poi.SettlementId;
                 SettlementRunner.EnsureSettlement(session);
-                if (!player.Settlements.TryGetValue(settlementId, out var settlementState))
+                if (!player.Settlements.TryGetValue(sNode.Poi.SettlementId, out var settlementState))
                     return Reject("settlement_not_initialized", "Settlement not initialized");
 
-                var order = new MarketOrder(
-                    actionReq.Order.Buys.Select(b => new BuyLine(b.ItemId, b.Quantity)).ToList(),
-                    actionReq.Order.Sells?.Select(s => new SellLine(s.ItemDefId)).ToList() ?? []);
+                MarketResult txn;
+                if (actionReq.Action == "market_buy")
+                {
+                    txn = Market.Buy(player, actionReq.ItemId, settlementState, data.Balance, session.Rng);
+                }
+                else
+                {
+                    // Position, not def id: a pack can hold several of the same thing in
+                    // different states, and the player clicked one specific row. ItemId
+                    // rides along as that row's identity so a shifted pack is refused
+                    // rather than silently selling whatever now sits at that index.
+                    if (actionReq.PackIndex is not { } packIndex)
+                        return Reject("missing_pack_index", "packIndex is required");
 
-                var mRng = new Random();
-                var marketResult = Market.ApplyOrder(player, order, settlementState, data.Balance, mRng);
+                    txn = Market.Sell(player, packIndex, actionReq.ItemId, data.Balance);
+                }
+
+                if (!txn.Success)
+                    return Reject(actionReq.Action == "market_buy" ? "buy_refused" : "sell_refused", txn.Message);
 
                 response = new GameResponse
                 {
@@ -1183,16 +1196,12 @@ public class GameFunctions(GameData data, IGameStore store, GameLock locks, ILog
                     Node = BuildNodeInfo(sNode, player, session),
                     Inventory = BuildInventory(player),
                     Mechanics = BuildMechanics(player),
-                    MarketResult = new MarketOrderResultInfo
+                    Market = BuildMarket(player, settlementState, sNode.Region?.Tier ?? 1),
+                    MarketResult = new MarketResultInfo
                     {
-                        Success = marketResult.Success,
-                        Results = marketResult.Results.Select(r => new MarketLineResultInfo
-                        {
-                            Action = r.Action,
-                            ItemId = r.ItemId,
-                            Success = r.Success,
-                            Message = r.Message,
-                        }).ToList(),
+                        Action = actionReq.Action == "market_buy" ? "buy" : "sell",
+                        ItemId = actionReq.ItemId,
+                        Message = txn.Message,
                     },
                 };
                 break;
@@ -1244,16 +1253,12 @@ public class GameFunctions(GameData data, IGameStore store, GameLock locks, ILog
                     Node = BuildNodeInfo(hNode, player, session),
                     Inventory = BuildInventory(player),
                     Mechanics = BuildMechanics(player),
-                    MarketResult = new MarketOrderResultInfo
+                    Market = BuildMarket(player, haulState, hNode.Region?.Tier ?? 1),
+                    MarketResult = new MarketResultInfo
                     {
-                        Success = true,
-                        Results = [new MarketLineResultInfo
-                        {
-                            Action = "claim_haul",
-                            ItemId = "haul",
-                            Success = true,
-                            Message = claimResult.Message,
-                        }],
+                        Action = "claim_haul",
+                        ItemId = actionReq.OfferId,
+                        Message = claimResult.Message,
                     },
                 };
                 break;
@@ -1383,7 +1388,6 @@ public class GameFunctions(GameData data, IGameStore store, GameLock locks, ILog
 
         var session = BuildSession(player);
         var node = session.CurrentNode;
-        var tier = node.Region?.Tier ?? 1;
 
         if (node.Poi?.Kind != PoiKind.Settlement || node.Poi.SettlementId == null)
             return new BadRequestObjectResult(new { error = "Not at a settlement" });
@@ -1394,45 +1398,54 @@ public class GameFunctions(GameData data, IGameStore store, GameLock locks, ILog
         if (!player.Settlements.TryGetValue(settlementId, out var settlementState))
             return new BadRequestObjectResult(new { error = "Settlement not initialized" });
 
-        var stock = Market.GetStock(settlementState, data.Balance).Select(entry => new
-        {
-            id = entry.Item.Id,
-            name = entry.Item.Name,
-            type = entry.Item.Type.ToString().ToLowerInvariant(),
-            buyPrice = Market.GetBuyFromSettlementPrice(entry.Item.Id, settlementState, data.Balance),
-            quantity = entry.Quantity,
-            skillModifiers = new Dictionary<string, int>(),
-            requiredCombat = (int)entry.Item.RequiredCombat,
-            description = entry.Item.Description ?? "",
-        }).ToList();
+        return new OkObjectResult(BuildMarket(player, settlementState, node.Region?.Tier ?? 1));
+    }
 
-        var hauls = settlementState.HaulOffers.Select(h => new
-        {
-            id = h.HaulOfferId,
-            name = h.DisplayName,
-            destinationName = h.DestinationName,
-            destinationHint = h.DestinationX != null && h.DestinationY != null
-                ? HaulGeneration.BuildRelativeHint(player.X, player.Y, h.DestinationX.Value, h.DestinationY.Value)
-                : h.DestinationHint,
-            payout = h.Payout,
-            originFlavor = h.Description,
-            isGeneric = h.IsGeneric,
-        }).ToList();
-
+    /// <summary>
+    /// The shopfront as it stands right now. Shared by GET /market and by every market
+    /// action, so a client that has just bought something re-renders from this rather
+    /// than predicting what the purchase did to stock, gold and pack.
+    /// </summary>
+    MarketInfo BuildMarket(PlayerState player, SettlementState settlement, int tier)
+    {
         var sellPrices = new Dictionary<string, int>();
-        void AddSellPrice(ItemInstance item)
+        foreach (var item in player.Pack)
         {
-            if (sellPrices.ContainsKey(item.DefId)) return;
-            if (!data.Balance.Items.TryGetValue(item.DefId, out var def)) return;
-            if (def.Type == ItemType.Haul) return;
+            if (sellPrices.ContainsKey(item.DefId)) continue;
+            if (!data.Balance.Items.TryGetValue(item.DefId, out var def)) continue;
+            if (def.Type == ItemType.Haul) continue;
             var price = Market.GetSellPrice(def, data.Balance);
             if (price > 0) sellPrices[item.DefId] = price;
         }
-        foreach (var item in player.Pack) AddSellPrice(item);
 
-        var rationCost = data.Balance.Items[Rations.RationDefId].Cost ?? 0;
-
-        return new OkObjectResult(new { tier, stock, hauls, sellPrices, rationCost });
+        return new MarketInfo
+        {
+            Tier = tier,
+            Stock = Market.GetStock(settlement, data.Balance).Select(entry => new MarketStockInfo
+            {
+                Id = entry.Item.Id,
+                Name = entry.Item.Name,
+                Type = entry.Item.Type.ToString().ToLowerInvariant(),
+                BuyPrice = Market.GetBuyFromSettlementPrice(entry.Item.Id, settlement, data.Balance),
+                Quantity = entry.Quantity,
+                RequiredCombat = (int)entry.Item.RequiredCombat,
+                Description = entry.Item.Description ?? "",
+            }).ToList(),
+            Hauls = settlement.HaulOffers.Select(h => new MarketHaulInfo
+            {
+                Id = h.HaulOfferId ?? "",
+                Name = h.DisplayName,
+                DestinationName = h.DestinationName,
+                DestinationHint = h.DestinationX != null && h.DestinationY != null
+                    ? HaulGeneration.BuildRelativeHint(player.X, player.Y, h.DestinationX.Value, h.DestinationY.Value)
+                    : h.DestinationHint,
+                Payout = h.Payout,
+                OriginFlavor = h.Description,
+                IsGeneric = h.IsGeneric,
+            }).ToList(),
+            SellPrices = sellPrices,
+            RationCost = data.Balance.Items[Rations.RationDefId].Cost ?? 0,
+        };
     }
 
     [Function("GetInn")]

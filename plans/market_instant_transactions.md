@@ -4,7 +4,7 @@ title: "Market — instant per-click transactions, safely"
 state: active
 created: 2026-08-22
 updated: 2026-08-23
-status: Phase 1 shipped 2026-08-23 (per-game lock, 409 on cross-host conflict, one write per action). Phases 2 and 3 not started.
+status: Phases 1 and 2 shipped 2026-08-23. Phase 3 (exactly-once version guard) not started and may not be needed; see its section.
 touches:
   files:
     - server/GameServer/GameFunctions.cs
@@ -168,14 +168,47 @@ No API change, no UI change. Landed alone, as intended.
 never lose a mutation; a forced ETag mismatch returns 409, not 500;
 `dotnet test Dreamlands.sln` is green.
 
-**Follow-up:** Phase 2 adds `market_buy`/`market_sell` to the action switch. They
-go through `RunGameAction`, so they inherit `Serialized` for free — but they must
-keep the one-write-per-action property, which means setting `response` and
-breaking rather than saving inline.
+**Follow-up landed:** Phase 2's `market_buy`/`market_sell` go through
+`RunGameAction`, so they inherited `Serialized` for free, and they set `response`
+and break rather than saving inline — the one-write-per-action property holds.
 
-## Phase 2 — Instant market API and UI
+## Phase 2 — Instant market API and UI — SHIPPED 2026-08-23
 
-Depends on Phase 1 landing first.
+Depended on Phase 1, which landed first.
+
+> **What shipped.** `market_order` is gone, replaced by `market_buy {itemId}` and
+> `market_sell {packIndex, itemId}`. `Market.ApplyOrder` and the `MarketOrder` /
+> `BuyLine` / `SellLine` / `MarketOrderResult` / `MarketLineResult` records are
+> deleted; the two actions are thin wrappers over the `Market.Buy` / `Market.Sell`
+> primitives that already existed.
+>
+> `Market.Sell` now takes a pack index. The def id rides along as the row's identity
+> and the sale is refused if the pack has shifted, so a stale index can't sell the
+> wrong item — it just fails. Five new engine tests pin this, including the case that
+> motivated the change: two copies of one item, one equipped, selling the spare.
+>
+> `BuildMarket` returns the whole shopfront and is shared by `GET /market`, both
+> transactions, and `claim_haul`. The client therefore re-renders from truth after
+> every click. This also fixed the stale-`sellPrices` bug for free: anything bought
+> is immediately sellable, because the prices come back with the purchase.
+>
+> Client: `pendingBuys`, `pendingSells`, `projected`, Confirm and Cancel are gone
+> (~120 lines, most of it duplicated engine rules). `GameContext.doAction` chains
+> requests per game so rapid clicks queue instead of racing, and takes an optional
+> `{ key }` so one control shows pending rather than the whole screen. The action
+> body is now one shared `ActionBody` type instead of three copies. Errors are
+> per-transaction rejections; success shows a confirmation line and the screen stays
+> open. CLI `market-order` became `buy` / `sell`; both CLAUDE.md files updated.
+>
+> **Verified.** Full suite green (538 tests). Plus a live pass against a local server
+> and the real UI: instant buy (gold and stock update, screen stays open), instant
+> sell, out-of-stock refused with a reason, a stale index refused rather than
+> mis-applied, and — the headline case — buying a second Hunting Knife while one was
+> equipped, then selling the spare and watching the equipped one survive. Five
+> concurrent buys of a single-stock item yielded exactly one purchase and one charge.
+>
+> **Deliberately not done:** optimistic local application. Not needed with the queue,
+> and it would resurrect the client-side rules engine this phase deleted.
 
 ### 2a. Engine
 
@@ -238,9 +271,18 @@ resurrect the client-side rules engine this phase exists to delete. If the round
 trip measures badly in play, revisit with a narrow optimistic nudge for gold and
 stock quantity only, reconciled by the response.
 
-## Phase 3 — Exactly-once guard
+## Phase 3 — Exactly-once guard — NOT STARTED
 
 Depends on Phase 2 only in that it is pointless before write frequency goes up.
+
+> **Reassess before building this.** Phases 1 and 2 together already cover the cases
+> that motivated it: the lock serializes same-host writes, the client queue stops a
+> double-click from producing two in-flight requests, and `market_sell`'s def-id
+> confirmation refuses a stale index rather than applying it. What remains uncovered
+> is narrow — a network-level retry, or a second tab acting on a stale view — and a
+> buy from a stale view now fails on its own merits (out of stock, not enough gold)
+> rather than duplicating. Worth doing if real play shows double-applies; not worth
+> pre-emptively adding a version column and a 409 path to every action if it doesn't.
 
 - **`PlayerState.Version`**, an int bumped on every successful mutation and
   echoed in `status`.
@@ -260,6 +302,15 @@ version, meaning an innocent market fetch could invalidate an in-flight action's
 version. Either make settlement initialisation not bump the version, or move it
 out of the GET entirely. Settle this before implementing Phase 3.
 
+## Known gap: equip, unequip and discard still use def ids
+
+`market_sell` names a pack index, but `equip` and `discard` still take a def id and
+act on the first match, which is the same ambiguity this plan removed from selling.
+It bites less there (equipping either copy of an identical item is usually the same
+outcome) but it is the same latent bug. The real fix is a stable instance id on
+`ItemInstance`, which needs a backfill for existing saves — out of scope here,
+worth its own plan.
+
 ## Notes for whoever picks this up cold
 
 - The single most important change in the whole plan is the Phase 1 lock. The
@@ -268,4 +319,5 @@ out of the GET entirely. Settle this before implementing Phase 3.
   justification. Every divergence bug listed above traces to that one decision.
 - `Market.Buy`'s auto-equip-past-a-full-pack behaviour is intentional and
   tested. Any client that models pack capacity will get it wrong; only the
-  server should decide whether a purchase fits.
+  server should decide whether a purchase fits. The client now gates buys on gold
+  and stock only, and lets the server refuse anything else with a reason.

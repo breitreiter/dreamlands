@@ -45,7 +45,8 @@ if (positional.Count == 0)
     Console.Error.WriteLine("  inn-recover          Full recovery at inn (costs gold)");
     Console.Error.WriteLine("  chapterhouse         Free recovery at chapterhouse");
     Console.Error.WriteLine("  market               Get market stock");
-    Console.Error.WriteLine("  market-order <json>  Submit market buy/sell order");
+    Console.Error.WriteLine("  buy <item_id>        Buy one item from the market");
+    Console.Error.WriteLine("  sell <idx> <item_id> Sell the pack item at <idx>");
     Console.Error.WriteLine("  equip <item_id>      Equip item from pack");
     Console.Error.WriteLine("  unequip <slot>       Unequip slot (weapon|armor|boots)");
     Console.Error.WriteLine("  discard <item_id>    Discard item from inventory");
@@ -193,11 +194,25 @@ try
             result = await client.Action(ResolveGameId(), """{"action":"inn_book","innService":"bed"}""");
             break;
 
-        case "market-order":
+        case "buy":
         {
-            if (positional.Count < 2) { Console.Error.WriteLine("Usage: market-order <json>"); return 1; }
-            var orderJson = positional[1];
-            var actionJson = $$"""{"action":"market_order","order":{{orderJson}}}""";
+            if (positional.Count < 2) { Console.Error.WriteLine("Usage: buy <item_id>"); return 1; }
+            var actionJson = JsonSerializer.Serialize(new { action = "market_buy", itemId = positional[1] });
+            result = await client.Action(ResolveGameId(), actionJson);
+            break;
+        }
+
+        case "sell":
+        {
+            // Pack position, not item id: the pack can hold several of one thing in
+            // different states. `status` prints the pack in order.
+            if (positional.Count < 3 || !int.TryParse(positional[1], out var packIndex))
+            {
+                Console.Error.WriteLine("Usage: sell <pack_index> <item_id>");
+                return 1;
+            }
+            var actionJson = JsonSerializer.Serialize(
+                new { action = "market_sell", packIndex, itemId = positional[2] });
             result = await client.Action(ResolveGameId(), actionJson);
             break;
         }

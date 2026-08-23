@@ -257,7 +257,8 @@ export interface GameResponse {
   camp?: CampInfo;
   inventory?: InventoryInfo;
   mechanics?: MechanicsInfo;
-  marketResult?: MarketOrderResult;
+  marketResult?: MarketResult;
+  market?: MarketStockResponse;
   innRecovery?: InnRecoveryInfo;
   deliveries?: DeliveryInfo[];
   arrival?: ArrivalInfo;
@@ -418,13 +419,32 @@ export interface BankResponse {
   packFull: boolean;
 }
 
-export interface MarketOrder {
-  buys: { itemId: string; quantity: number }[];
-  sells: { itemDefId: string }[];
+/** Everything POST /action accepts. One shape, shared by the api client, the
+ *  context and the screens, so a new field can't go missing on the way down. */
+export interface ActionBody {
+  action: string;
+  direction?: string;
+  choiceIndex?: number;
+  itemId?: string;
+  slot?: string;
+  quantity?: number;
+  packIndex?: number;
+  source?: string;
+  bankIndex?: number;
+  offerIndex?: number;
+  offerId?: string;
+  encounterId?: string;
+  innService?: "bed" | "bath" | "full";
+  approach?: string;
+  rewardSlotId?: string;
+  path?: { x: number; y: number }[];
 }
 
-export interface MarketOrderResult {
-  success: boolean;
-  results: { action: string; itemId: string; success: boolean; message: string }[];
+/** The confirmation line for one transaction. Failures come back as a rejected
+ *  request with an error message, so there is no success flag here. */
+export interface MarketResult {
+  action: "buy" | "sell" | "claim_haul";
+  itemId: string;
+  message: string;
 }
 

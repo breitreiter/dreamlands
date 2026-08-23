@@ -333,6 +333,83 @@ public class MarketTests
     }
 
     [Fact]
+    public void Sell_TakesTheItemAtThatIndex_NotTheFirstOfItsKind()
+    {
+        // The bug the index exists to kill: staging a sale by def id sold whichever
+        // copy came first in the pack, which is the equipped one often enough to hurt.
+        var state = Fresh();
+        state.Pack.Clear();
+        state.Pack.Add(new ItemInstance("hatchet", "Hatchet") { IsEquipped = true });
+        state.Pack.Add(new ItemInstance("hatchet", "Hatchet"));
+
+        var result = Market.Sell(state, 1, "hatchet", Balance);
+
+        Assert.True(result.Success);
+        var remaining = Assert.Single(state.Pack);
+        Assert.True(remaining.IsEquipped);
+    }
+
+    [Fact]
+    public void Sell_RefusesWhenThePackHasShiftedUnderTheCaller()
+    {
+        var state = Fresh();
+        state.Pack.Clear();
+        state.Pack.Add(new ItemInstance("hatchet", "Hatchet"));
+
+        // Caller thinks slot 0 holds a medical kit; it doesn't. Refuse rather than
+        // sell the hatchet they never clicked.
+        var result = Market.Sell(state, 0, "medical_kit", Balance);
+
+        Assert.False(result.Success);
+        Assert.Single(state.Pack);
+    }
+
+    [Fact]
+    public void Sell_RefusesAnIndexPastTheEndOfThePack()
+    {
+        var state = Fresh();
+        state.Pack.Clear();
+
+        var result = Market.Sell(state, 3, "hatchet", Balance);
+
+        Assert.False(result.Success);
+    }
+
+    [Fact]
+    public void Sell_PaysOutAndUnequips()
+    {
+        var state = Fresh();
+        state.Pack.Clear();
+        state.Gold = 0;
+        state.Pack.Add(new ItemInstance("hatchet", "Hatchet") { IsEquipped = true });
+
+        var result = Market.Sell(state, 0, "hatchet", Balance);
+
+        Assert.True(result.Success);
+        Assert.Empty(state.Pack);
+        Assert.Null(state.EquippedWeapon);
+        Assert.Equal(Market.GetSellPrice(Balance.Items["hatchet"], Balance), state.Gold);
+    }
+
+    [Fact]
+    public void Sell_RefusesHauls()
+    {
+        var state = Fresh();
+        state.Pack.Clear();
+        state.Pack.Add(new ItemInstance("haul", "Crate of Something")
+        {
+            HaulOfferId = "offer-1",
+            HaulDefId = "somewhere/crate",
+        });
+
+        var result = Market.Sell(state, 0, "haul", Balance);
+
+        Assert.False(result.Success);
+        Assert.Equal("Cannot sell hauls", result.Message);
+        Assert.Single(state.Pack);
+    }
+
+    [Fact]
     public void GetSellPrice_ReturnsBaseTimesRatio()
     {
         var def = Balance.Items["scimitar"];

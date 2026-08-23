@@ -1,5 +1,5 @@
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
-import type { GameResponse, MarketOrder } from "./api/types";
+import { createContext, useContext, useState, useCallback, useEffect, useRef, type ReactNode } from "react";
+import type { ActionBody, GameResponse } from "./api/types";
 import * as api from "./api/client";
 
 const SAVE_KEY = "dreamlands_gameId";
@@ -20,6 +20,9 @@ interface GameState {
   loading: boolean;
   error: string | null;
   campReport: CampReport | null;
+  /** Keys of actions currently in flight, for screens that want to disable one
+   *  control rather than the whole screen. Set by doAction's `key` option. */
+  pending: string[];
 }
 
 interface GameContextValue extends GameState {
@@ -27,24 +30,7 @@ interface GameContextValue extends GameState {
   resumeGame: () => Promise<void>;
   hasSavedGame: boolean;
   refreshState: () => Promise<void>;
-  doAction: (body: {
-    action: string;
-    direction?: string;
-    choiceIndex?: number;
-    itemId?: string;
-    slot?: string;
-    quantity?: number;
-    order?: MarketOrder;
-    source?: string;
-    bankIndex?: number;
-    offerIndex?: number;
-    offerId?: string;
-    encounterId?: string;
-    innService?: "bed" | "bath" | "full";
-    approach?: string;
-    rewardSlotId?: string;
-    path?: { x: number; y: number }[];
-  }) => Promise<GameResponse | null>;
+  doAction: (body: ActionBody, opts?: { key?: string }) => Promise<GameResponse | null>;
   doCombatAction: (body: { action: "commit"; slots: string[] } | { action: "flee" } | { action: "continue" }) => Promise<GameResponse | null>;
   doCombatBegin: (encounterId: string) => Promise<GameResponse | null>;
   clearError: () => void;
@@ -94,9 +80,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
     loading: false,
     error: null,
     campReport: null,
+    pending: [],
   });
 
   const savedGameId = localStorage.getItem(SAVE_KEY);
+
+  // Every action is a read-modify-write on one game document. Firing two at once
+  // means the responses can land out of order and the older one wins the merge
+  // below, which is what used to leave the market showing stale gold and stock.
+  // Chaining them makes rapid clicks queue instead of race.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const enqueue = useCallback(<T,>(run: () => Promise<T>): Promise<T> => {
+    const next = queue.current.then(run, run);
+    queue.current = next.catch(() => {});
+    return next;
+  }, []);
 
   // Wake the backend from cold start while the user reads the splash screen
   useEffect(() => {
@@ -119,6 +117,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         loading: false,
         error: null,
         campReport: null,
+        pending: [],
       });
     } catch (e) {
       setState((s) => ({
@@ -139,7 +138,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         return;
       }
       const result = await api.getGame(savedGameId);
-      setState({ gameId: savedGameId, response: result, loading: false, error: null, campReport: null });
+      setState({ gameId: savedGameId, response: result, loading: false, error: null, campReport: null, pending: [] });
     } catch {
       localStorage.removeItem(SAVE_KEY);
       setState((s) => ({ ...s, loading: false, error: null }));
@@ -162,54 +161,48 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [state.gameId]);
 
   const doAction = useCallback(
-    async (body: {
-      action: string;
-      direction?: string;
-      choiceIndex?: number;
-      itemId?: string;
-      slot?: string;
-      quantity?: number;
-      order?: MarketOrder;
-      source?: string;
-      bankIndex?: number;
-      offerIndex?: number;
-      offerId?: string;
-      encounterId?: string;
-      innService?: "bed" | "bath" | "full";
-      approach?: string;
-      rewardSlotId?: string;
-      path?: { x: number; y: number }[];
-    }): Promise<GameResponse | null> => {
+    async (body: ActionBody, opts?: { key?: string }): Promise<GameResponse | null> => {
       if (!state.gameId) return null;
-      setState((s) => ({ ...s, loading: true, error: null }));
-      try {
-        const result = await api.action(state.gameId, body);
-        setState((s) => ({
-          ...s,
-          response: s.response
-            ? { ...s.response, ...clearStale(result), ...stripNulls(result) }
-            : result,
-          loading: false,
-        }));
-        return result;
-      } catch (e) {
-        setState((s) => ({
-          ...s,
-          loading: false,
-          error: e instanceof Error ? e.message : "Unknown error",
-        }));
-        return null;
-      }
+      const key = opts?.key;
+      setState((s) => ({
+        ...s,
+        loading: true,
+        error: null,
+        pending: key ? [...s.pending, key] : s.pending,
+      }));
+      return enqueue(async () => {
+        try {
+          const result = await api.action(state.gameId!, body);
+          setState((s) => ({
+            ...s,
+            response: s.response
+              ? { ...s.response, ...clearStale(result), ...stripNulls(result) }
+              : result,
+            loading: false,
+            pending: key ? s.pending.filter((k) => k !== key) : s.pending,
+          }));
+          return result;
+        } catch (e) {
+          setState((s) => ({
+            ...s,
+            loading: false,
+            pending: key ? s.pending.filter((k) => k !== key) : s.pending,
+            error: e instanceof Error ? e.message : "Unknown error",
+          }));
+          return null;
+        }
+      });
     },
-    [state.gameId]
+    [state.gameId, enqueue]
   );
 
   const doCombatAction = useCallback(
     async (body: { action: "commit"; slots: string[] } | { action: "flee" } | { action: "continue" }): Promise<GameResponse | null> => {
       if (!state.gameId) return null;
       setState((s) => ({ ...s, loading: true, error: null }));
+      return enqueue(async () => {
       try {
-        const result = await api.combatAction(state.gameId, body);
+        const result = await api.combatAction(state.gameId!, body);
         setState((s) => ({
           ...s,
           response: s.response
@@ -226,16 +219,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }));
         return null;
       }
+      });
     },
-    [state.gameId],
+    [state.gameId, enqueue],
   );
 
   const doCombatBegin = useCallback(
     async (encounterId: string): Promise<GameResponse | null> => {
       if (!state.gameId) return null;
       setState((s) => ({ ...s, loading: true, error: null }));
+      return enqueue(async () => {
       try {
-        const result = await api.combatBegin(state.gameId, encounterId);
+        const result = await api.combatBegin(state.gameId!, encounterId);
         setState((s) => ({
           ...s,
           response: s.response
@@ -252,8 +247,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
         }));
         return null;
       }
+      });
     },
-    [state.gameId],
+    [state.gameId, enqueue],
   );
 
   const clearError = useCallback(() => {

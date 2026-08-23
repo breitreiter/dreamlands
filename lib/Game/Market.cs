@@ -221,10 +221,24 @@ public static class Market
         return Math.Max(1, (int)Math.Round(basePrice * balance.Trade.SellRatio));
     }
 
-    public static MarketResult Sell(PlayerState player, string itemDefId, BalanceData balance)
+    /// <summary>
+    /// Sells one specific pack item. Identified by position, not by def id: a pack can
+    /// hold several of the same thing in different states, and the caller is pointing at
+    /// a row it can see. <paramref name="expectedDefId"/> is that row's identity as the
+    /// caller understood it — if the pack has shifted underneath them the sale is refused
+    /// rather than applied to whatever now sits at that index.
+    /// </summary>
+    public static MarketResult Sell(PlayerState player, int packIndex, string expectedDefId, BalanceData balance)
     {
-        if (!balance.Items.TryGetValue(itemDefId, out var def))
-            return new MarketResult(false, $"Unknown item: {itemDefId}");
+        if (packIndex < 0 || packIndex >= player.Pack.Count)
+            return new MarketResult(false, "That item is no longer in your pack");
+
+        var item = player.Pack[packIndex];
+        if (item.DefId != expectedDefId)
+            return new MarketResult(false, "Your pack changed. Take another look.");
+
+        if (!balance.Items.TryGetValue(item.DefId, out var def))
+            return new MarketResult(false, $"Unknown item: {item.DefId}");
 
         if (def.Type == ItemType.Haul)
             return new MarketResult(false, "Cannot sell hauls");
@@ -233,45 +247,10 @@ public static class Market
         if (price <= 0)
             return new MarketResult(false, "Item has no sell value");
 
-        // Search pack (all items, equipped or not — haversack is an alias for pack)
-        var packIdx = player.Pack.FindIndex(i => i.DefId == itemDefId);
-        if (packIdx >= 0)
-        {
-            var item = player.Pack[packIdx];
-            item.IsEquipped = false;
-            player.Pack.RemoveAt(packIdx);
-            player.Gold += price;
-            return new MarketResult(true, $"Sold {def.Name} for {price} gold");
-        }
-
-        return new MarketResult(false, $"You don't have {def.Name}");
-    }
-
-    public static MarketOrderResult ApplyOrder(PlayerState player, MarketOrder order,
-        SettlementState settlement, BalanceData balance, Random rng)
-    {
-        var results = new List<MarketLineResult>();
-
-        // Process sells first (frees space + adds gold)
-        foreach (var sell in order.Sells)
-        {
-            var result = Sell(player, sell.ItemDefId, balance);
-            results.Add(new MarketLineResult("sell", sell.ItemDefId, result.Success, result.Message));
-        }
-
-        var buyFailed = false;
-        foreach (var buy in order.Buys)
-        {
-            if (buyFailed) break;
-            for (int i = 0; i < buy.Quantity; i++)
-            {
-                var result = Buy(player, buy.ItemId, settlement, balance, rng);
-                results.Add(new MarketLineResult("buy", buy.ItemId, result.Success, result.Message));
-                if (!result.Success) { buyFailed = true; break; }
-            }
-        }
-
-        return new MarketOrderResult(results.All(r => r.Success), results);
+        item.IsEquipped = false;
+        player.Pack.RemoveAt(packIndex);
+        player.Gold += price;
+        return new MarketResult(true, $"Sold {def.Name} for {price} gold");
     }
 
     static void AddRandomItems(List<string> catalog, List<ItemDef> pool, int count, Random rng, List<string>? exclude = null)
@@ -289,9 +268,3 @@ public static class Market
 public record StockEntry(ItemDef Item, int Price, int Quantity);
 
 public record MarketResult(bool Success, string Message);
-
-public record MarketOrder(List<BuyLine> Buys, List<SellLine> Sells);
-public record BuyLine(string ItemId, int Quantity);
-public record SellLine(string ItemDefId);
-public record MarketOrderResult(bool Success, List<MarketLineResult> Results);
-public record MarketLineResult(string Action, string ItemId, bool Success, string Message);

@@ -2,7 +2,7 @@ import type {
   GameResponse,
   NewGameResponse,
   MarketStockResponse,
-  MarketOrder,
+  ActionBody,
   InnServicesResponse,
   BankResponse,
   DiscoveryInfo,
@@ -65,24 +65,7 @@ export async function getGame(id: string): Promise<GameResponse> {
 
 export async function action(
   id: string,
-  body: {
-    action: string;
-    direction?: string;
-    choiceIndex?: number;
-    itemId?: string;
-    slot?: string;
-    quantity?: number;
-    order?: MarketOrder;
-    source?: string;
-    bankIndex?: number;
-    offerIndex?: number;
-    offerId?: string;
-    encounterId?: string;
-    innService?: "bed" | "bath" | "full";
-    approach?: string;
-    rewardSlotId?: string;
-    path?: { x: number; y: number }[];
-  }
+  body: ActionBody
 ): Promise<GameResponse> {
   return post(`${BASE}/${id}/action`, body);
 }

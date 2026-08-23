@@ -107,13 +107,14 @@ Not blockers, but cheap enough (or screenshot-prone enough) to just do.
         here for the consumer side — dreamlands' only job is to emit to the `events`
         container.
 - [ ] **Market: instant per-click buy/sell** — `plans/market_instant_transactions.md`
-      (state: active; **phase 1 shipped 2026-08-23**). The staged-basket market was a workaround for an unserialized
+      (state: active; **phases 1-2 shipped 2026-08-23**, phase 3 parked pending real play). The staged-basket market was a workaround for an unserialized
       read-modify-write in `RunGameAction`, not a fix; the race is still live and every
       already-instant action (equip/discard/claim_haul) rides it. Three phases, each
       landable alone: (1) DONE — per-game action lock + Cosmos 412 -> 409, one write
       per action, covered by the new `tests/GameServer.Tests`;
-      (2) `market_buy`/`market_sell` replacing `market_order`, deleting the client-side
-      projection in `Market.tsx`; (3) `PlayerState.Version` exactly-once guard.
+      (2) DONE — `market_buy`/`market_sell` replaced `market_order`, client-side
+      projection deleted, sells name a pack index; (3) `PlayerState.Version`
+      exactly-once guard — reassess whether it is still needed.
 - [ ] Set Cosmos DB TTL on `games` container — 30 days (2592000s) to auto-expire idle saves.
       `az cosmosdb sql container update -a <account> -g <rg> -d dreamlands -n games --ttl 2592000`
       One command — do it during the .NET 10 Azure session.

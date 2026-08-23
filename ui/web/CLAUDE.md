@@ -59,7 +59,7 @@ src/
     Encounter.tsx       # encounter narrative + choices
     Outcome.tsx         # skill check results + mechanic effects
     Settlement.tsx      # settlement services menu
-    Market.tsx          # buy/sell with projected inventory/gold
+    Market.tsx          # buy/sell, one transaction per click
     Camp.tsx            # end-of-day: auto-balanced meal, medicine, threats
     Inventory.tsx       # overlay: equip/unequip/discard actions
     GameOver.tsx        # death screen
@@ -73,5 +73,11 @@ src/
 ## Key Patterns
 
 - **GameContext** provides `doAction()` which merges partial server responses (stripping nulls) so fields like `exits` aren't clobbered by inventory-only responses.
-- **Market** uses `isPackType()` to match the server's `IsPackItem` logic (weapon, armor, boots, tool, tradegood → pack; everything else → haversack).
+- **Market** transacts one item per click. Every market action returns the whole
+  shopfront (`market` on the response), so the screen re-renders from server truth
+  instead of projecting what the click did. Do not reintroduce a client-side model of
+  pack capacity: the server auto-equips weapons and armor past a full pack, and a
+  client that models the rule gets it wrong. Sales name a pack **index**, not a def id.
+- **doAction** chains requests per game, so rapid clicks queue rather than race. Pass
+  `{ key }` to have one control show pending instead of the whole screen (`pending`).
 - **Camp** auto-selects a balanced meal (1 protein + 1 grain + 1 sweets) or nothing; no manual food selection UI.
