@@ -112,6 +112,9 @@ public static class CombatRunner
         // where the death actually happened still resolves normally below.
         bool playerDead = false, monsterDead = false;
 
+        // Set by any slot that resolved as a Read (see the wary check in the loop).
+        bool readLanded = false;
+
         for (int i = 0; i < 3; i++)
         {
             var p = playerSlots[i];
@@ -122,6 +125,10 @@ public static class CombatRunner
                 m = Move.Skipped();
             }
             var r = Resolver.Resolve(p, m, rng);
+
+            // A wary Read that met an Attack fought as a guard, so it never looked at
+            // anything — the reveal has to key off the move that actually resolved.
+            if (Resolver.ApplyWary(p, m).Player.Base == "read") readLanded = true;
 
             // Apply HP deltas.
             DamageBreakdown? absorbed = null;
@@ -167,8 +174,8 @@ public static class CombatRunner
             if (state.MonsterHp <= 0) { monsterDead = true; state.PlayerWon = true; }
         }
 
-        // End-of-turn flag updates. Read fires on commit; consumed at start of next turn.
-        bool revealPlanNext = !fleeing && playerSlots.Any(p => p.Base == "read");
+        // End-of-turn flag updates. Read fires on resolution; consumed at start of next turn.
+        bool revealPlanNext = !fleeing && readLanded;
 
         if (fleeing && !state.Resolved)
             state.PlayerFled = true;

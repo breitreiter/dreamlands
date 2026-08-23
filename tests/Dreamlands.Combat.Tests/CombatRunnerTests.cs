@@ -309,6 +309,48 @@ public class CombatRunnerTests
     }
 
     [Fact]
+    public void Wary_Read_converted_to_a_guard_does_not_reveal_the_plan()
+    {
+        // Attack-only foe, so the wary Read in slot 1 converts to a plain Defend and
+        // never looks at anything. Slots 2-3 are Defends, so nothing else can read.
+        var enc = MakeEncounter("""
+            * move Attack
+              narration: It strikes.
+            """);
+        var player = MakePlayer();
+        var state = MakeState();
+
+        var rng = new Random(0);
+        CombatRunner.Begin(enc, player, state, rng);
+        var events = CombatRunner.Step(enc, player, state,
+            new PlayerCombatAction.Commit(Move.Parse("wary read"), Move.Parse("defend"), Move.Parse("defend")),
+            rng);
+
+        var nextTurn = events.OfType<CombatEvent.TurnStarted>().Last();
+        Assert.Null(nextTurn.Plan);
+    }
+
+    [Fact]
+    public void Wary_Read_that_meets_no_attack_still_reveals_the_plan()
+    {
+        var enc = MakeEncounter("""
+            * move Recover
+              narration: It catches its breath.
+            """);
+        var player = MakePlayer();
+        var state = MakeState();
+
+        var rng = new Random(0);
+        CombatRunner.Begin(enc, player, state, rng);
+        var events = CombatRunner.Step(enc, player, state,
+            new PlayerCombatAction.Commit(Move.Parse("wary read"), Move.Parse("defend"), Move.Parse("defend")),
+            rng);
+
+        var nextTurn = events.OfType<CombatEvent.TurnStarted>().Last();
+        Assert.NotNull(nextTurn.Plan);
+    }
+
+    [Fact]
     public void Stun_on_slot_3_carries_to_slot_1_of_next_turn()
     {
         // Encounter with only Recover in the pool — AI commits Recover/Recover/Recover
