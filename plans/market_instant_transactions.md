@@ -302,15 +302,6 @@ version, meaning an innocent market fetch could invalidate an in-flight action's
 version. Either make settlement initialisation not bump the version, or move it
 out of the GET entirely. Settle this before implementing Phase 3.
 
-## Known gap: equip, unequip and discard still use def ids
-
-`market_sell` names a pack index, but `equip` and `discard` still take a def id and
-act on the first match, which is the same ambiguity this plan removed from selling.
-It bites less there (equipping either copy of an identical item is usually the same
-outcome) but it is the same latent bug. The real fix is a stable instance id on
-`ItemInstance`, which needs a backfill for existing saves — out of scope here,
-worth its own plan.
-
 ## Notes for whoever picks this up cold
 
 - The single most important change in the whole plan is the Phase 1 lock. The
