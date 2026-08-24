@@ -75,7 +75,7 @@ public static class TreePass
 
                     int zoneX = (int)(px / ZoneSize);
                     int zoneY = (int)(py / ZoneSize);
-                    int dominantIdx = Math.Abs(HashCode.Combine(seed, zoneX, zoneY)) % species.Count;
+                    int dominantIdx = (int)(ZoneHash(seed, zoneX, zoneY) % (uint)species.Count);
 
                     int speciesIdx = rng.NextDouble() < DominantChance
                         ? dominantIdx
@@ -108,6 +108,22 @@ public static class TreePass
             foreach (var bmp in decals)
                 bmp.Dispose();
         }
+    }
+
+    // Deterministic zone hash. HashCode.Combine is salted per process, so the
+    // tree layer rendered differently every run and the same seed could not
+    // reproduce the same map.
+    static uint ZoneHash(int seed, int zoneX, int zoneY)
+    {
+        uint h = (uint)seed;
+        h ^= (uint)zoneX * 0x9E3779B1u;
+        h ^= (uint)zoneY * 0x85EBCA6Bu;
+        h ^= h >> 16;
+        h *= 0x7FEB352Du;
+        h ^= h >> 15;
+        h *= 0x846CA68Bu;
+        h ^= h >> 16;
+        return h;
     }
 
     static List<List<SKBitmap>> LoadSpecies(string decalDir)
