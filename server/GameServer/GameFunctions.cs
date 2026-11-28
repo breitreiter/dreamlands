@@ -1578,6 +1578,8 @@ public class GameFunctions(GameData data, IGameStore store, GameLock locks, ILog
         string id)
     {
         Telemetry.RecordDebugEndpointHit("add-condition");
+        if (!data.IsDev)
+            return new NotFoundResult();
 
         var debugReq = await req.ReadFromJsonAsync<DebugConditionRequest>();
         if (debugReq == null) return new BadRequestObjectResult(new { error = "Invalid request body" });

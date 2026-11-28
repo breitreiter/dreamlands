@@ -69,6 +69,8 @@ deploy_web() {
   # Remove large files that aren't needed at runtime (map.png, encounters, etc.)
   rm -f "$SCRIPT_DIR/.deploy/web/world/map.png"
   rm -rf "$SCRIPT_DIR/.deploy/web/world/encounters"
+  # public/world symlinks the whole world dir, build tooling included
+  find "$SCRIPT_DIR/.deploy/web" -name '*.sh' -delete
 
   local file_count
   file_count=$(find "$SCRIPT_DIR/.deploy/web" -type f | wc -l)
